@@ -166,6 +166,27 @@ uv run --extra evaluation harbor run -c run_geoprobe.yaml \
 
 Record the actual configuration and secret-free native traces. Original-side scores must use the same per-field valid denominators and coverage reporting as `metric.py`. These are reproduction entry points, not an approved parity plan or a claim that the API model has been tested.
 
+### Run and summarize paired native trials
+
+After the team confirms the model and budget, set `LLM_API_KEY`, `LLM_BASE_URL`, and the provider's `LLM_INPUT_COST_PER_MILLION` and `LLM_OUTPUT_COST_PER_MILLION` in your shell. Keep run folders private because they contain native traces and scoring artifacts. The Harbor job config references the key by environment variable.
+
+```bash
+uv run --locked --extra evaluation python scripts/run_native_parity.py run \
+  --stage sanity --data /path/to/frozen/data --tasks datasets/geoprobe-sanity \
+  --output /path/to/private/paired-runs --model APPROVED_MODEL_ID --pause-at APPROVED_USD
+```
+
+The command previews the frozen task IDs and settings. Add `--execute` to run the selected stage. Check the paired sanity results before running `round-1` with `datasets/geoprobe-parity`. Inspect both sides of that round before starting `round-2` and `round-3` separately. Each stage records its model, settings, tasks and attempts, and refuses to overwrite a prior stage. A halt preserves the attempt folder for diagnosis. The optional `--docker-network` shares an existing local Docker network between both runners.
+
+```bash
+uv run --locked --extra evaluation python scripts/run_native_parity.py summarize \
+  /path/to/private/paired-runs
+```
+
+The summary requires all three real-model rounds. For each protocol it reports the native primary metric and submission coverage, the scores and denominators per run, mean ± sample SEM, and whether the ranges overlap. Missing scores stay null. The spending threshold uses estimated API usage accrued after each completed episode, so the provider's spending limit still applies.
+
+To exercise both runners with zero paid calls, use `--stage sanity --fixture --execute` and a fresh output directory. The isolated fixture asks for observation, validates the image hashes, and returns a reference submission. On 2026-12-17 all [five paired fixture tasks](validation/offline-native-pairs.json) matched in the original Docker runner and the full Harbor job with its separate verifier. The fixture also works with an existing internal network via `--docker-network`, or a temporary internal network via `--docker-subnet` when the default address pools are full.
+
 ## Notes & Caveats
 
 - **Continuous-score contract:** 96 cases have no native binary pass gate. Error optimum is zero. This implementation emits native float metrics without a synthetic 0/1 score. Maintainers must confirm this oracle convention and the final reporting policy before acceptance; the guide's generic “100% reward” language does not define GeoProbe's error metrics.
