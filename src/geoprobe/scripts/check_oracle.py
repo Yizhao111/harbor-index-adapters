@@ -4,6 +4,7 @@ import json
 import math
 from pathlib import Path
 
+from geoprobe.adapter import task_id
 from geoprobe.metric import aggregate
 from geoprobe.rewards import encode_metrics
 from geoprobe.sources import ARENA_COMMIT, DATASET_COMMIT, HARBOR_COMMIT, load_cases
@@ -40,11 +41,15 @@ def main() -> int:
     parser.add_argument("--output", type=Path, required=True)
     args = parser.parse_args()
     expected = {case["sample_id"]: case for case in load_cases(args.data_root)}
+    expected_names = {f"embodied-agent-arena/geoprobe-{task_id(sample)}": sample for sample in expected}
+    if len(expected_names) != len(expected):
+        raise ValueError("Generated task names are not unique")
     jobs = [args.job_dir, *args.recovery_job]
     for job_dir in jobs:
         job = json.loads((job_dir / "result.json").read_text())
         assert job.get("finished_at"), f"Job is still running: {job_dir}"
     seen, failures, infrastructure, rewards = set(), [], [], []
+    identity_checked = identity_matched = 0
     maximum_errors = {}
     for file in sorted(file for job_dir in jobs for file in job_dir.glob("*/result.json")):
         trial = json.loads(file.read_text())
@@ -54,8 +59,18 @@ def main() -> int:
                                    "reason": trial["exception_info"]["exception_type"]})
             continue
         native = json.loads((file.parent / "verifier/native-metrics.json").read_text())
-        sample = native["sample_id"]
-        assert sample in expected and sample not in seen, sample
+        sample = native.get("sample_id")
+        name = trial.get("task_name")
+        expected_sample = expected_names.get(name) if isinstance(name, str) else None
+        identity_checked += 1
+        if expected_sample is None or sample != expected_sample:
+            failures.append({"reason": "trial_case_identity_mismatch", "task_name": name,
+                             "sample": sample, "expected_sample": expected_sample})
+            continue
+        identity_matched += 1
+        if sample in seen:
+            failures.append({"reason": "duplicate_scored_sample", "task_name": name, "sample": sample})
+            continue
         seen.add(sample)
         case = expected[sample]
         verifier_result = trial.get("verifier_result")
@@ -79,6 +94,8 @@ def main() -> int:
               "arena_commit": ARENA_COMMIT, "dataset_commit": DATASET_COMMIT, "harbor_commit": HARBOR_COMMIT,
               "expected_tasks": len(expected), "completed_tasks": len(seen), "failures": failures,
               "infrastructure_attempts": infrastructure, "aggregated_native_metrics": aggregate(rewards),
+              "task_identity": {"checked_tasks": identity_checked, "matching_tasks": identity_matched,
+                                "mismatched_tasks": identity_checked - identity_matched},
               "reward_consistency": {"checked_tasks": len(rewards), "matching_tasks": matching,
                                      "mismatched_tasks": len(rewards) - matching,
                                      "relative_tolerance": REWARD_REL_TOL, "absolute_tolerance": REWARD_ABS_TOL},
@@ -87,7 +104,7 @@ def main() -> int:
     args.output.parent.mkdir(parents=True, exist_ok=True)
     args.output.write_text(json.dumps(report, indent=2) + "\n")
     print(json.dumps({key: report[key] for key in ["expected_tasks", "completed_tasks", "failures",
-                                                  "missing_samples", "reward_consistency"]}))
+                                                  "missing_samples", "task_identity", "reward_consistency"]}))
     return 1 if failures or missing else 0
 
 
