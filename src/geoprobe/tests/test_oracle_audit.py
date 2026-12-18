@@ -1,0 +1,72 @@
+import json
+import math
+import sys
+
+import pytest
+
+from geoprobe.rewards import encode_metrics
+from scripts import check_oracle
+
+
+@pytest.mark.parametrize("change", [
+    "consistent", "rounding", "wrong_value", "missing_key", "extra_key",
+    "nonfinite", "nonnumeric", "boolean", "missing_rewards",
+])
+def test_oracle_audit_requires_matching_harbor_rewards(tmp_path, monkeypatch, change):
+    case = {"sample_id": "reference-case", "benchmark": "vlm_reference",
+            "primary_metric": "exact_match"}
+    native = {"sample_id": case["sample_id"], "submission_valid": True, "exact_match": True}
+    rewards = encode_metrics(case, native)
+    key = "vlm_reference__exact_match__sum"
+    if change == "rounding":
+        rewards[key] = math.nextafter(1.0, 2.0)
+    elif change == "wrong_value":
+        rewards[key] = 0.0
+    elif change == "missing_key":
+        del rewards[key]
+    elif change == "extra_key":
+        rewards["unexpected"] = 1.0
+    elif change == "nonfinite":
+        rewards[key] = float("nan")
+    elif change == "nonnumeric":
+        rewards[key] = "1.0"
+    elif change == "boolean":
+        rewards[key] = True
+    elif change == "missing_rewards":
+        rewards = None
+
+    job = tmp_path / "job"
+    verifier = job / "trial" / "verifier"
+    verifier.mkdir(parents=True)
+    (job / "result.json").write_text(json.dumps({"finished_at": "completed"}))
+    (verifier / "native-metrics.json").write_text(json.dumps(native))
+    (verifier.parent / "result.json").write_text(json.dumps({
+        "agent_info": {"name": "oracle"}, "verifier_result": {"rewards": rewards},
+    }))
+    output = tmp_path / "audit.json"
+    monkeypatch.setattr(check_oracle, "load_cases", lambda _: [case])
+    monkeypatch.setattr(sys, "argv", ["check_oracle.py", "--job-dir", str(job),
+                                      "--data-root", str(tmp_path), "--output", str(output)])
+
+    matches = change in {"consistent", "rounding"}
+    assert check_oracle.main() == (0 if matches else 1)
+    report = json.loads(output.read_text())
+    assert report["completed_tasks"] == 1
+    assert report["missing_samples"] == []
+    assert report["reward_consistency"]["checked_tasks"] == 1
+    assert report["reward_consistency"]["matching_tasks"] == int(matches)
+    assert report["reward_consistency"]["mismatched_tasks"] == int(not matches)
+    if matches:
+        assert report["failures"] == []
+        assert report["aggregated_native_metrics"]["vlm_reference__exact_match"] == pytest.approx(1.0)
+    else:
+        assert report["failures"][0]["sample"] == case["sample_id"]
+        assert report["failures"][0]["reason"] in {"harbor_reward_mismatch", "missing_or_invalid_harbor_rewards"}
+        assert report["aggregated_native_metrics"]["missing_trials"] == 1
+        assert report["aggregated_native_metrics"]["recorded_cases"] == 0
+        if change == "missing_key":
+            assert report["failures"][0]["missing_keys"] == [key]
+        elif change == "extra_key":
+            assert report["failures"][0]["unexpected_keys"] == ["unexpected"]
+        elif change != "missing_rewards":
+            assert report["failures"][0]["mismatched_values"] == [key]

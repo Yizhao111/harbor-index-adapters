@@ -100,6 +100,8 @@ uv run python scripts/check_oracle.py \
 
 If an infrastructure failure required a separate recovery job, add `--recovery-job jobs/RECOVERY_JOB`. The audit retains the failed attempt, rejects duplicate scored attempts, and requires complete coverage across the original and recovery jobs. It does not replace genuine scored failures with later successes.
 
+For each completed trial, the audit also reconstructs the expected Harbor reward from the private verifier's native metrics. It requires identical reward keys and matching numerical values (relative tolerance `1e-9`, absolute tolerance `1e-12`), reports discrepancies as audit failures, and excludes inconsistent rewards from the aggregate.
+
 The pinned Harbor baseline requires the explicit `uv-script` metric in `run_geoprobe.yaml`. Running with only `-p` uses Harbor's default averages; those raw sufficient-statistic averages are not GeoProbe scores.
 
 ## Usage: Create Task Directories
@@ -200,6 +202,8 @@ To exercise both runners with zero paid calls, use `--stage sanity --fixture --e
 ### Local validation, 2026-11-23
 
 The sanitized [oracle summary](validation/oracle-summary.json) and [169-attempt ledger](validation/oracle-attempts.json) record the 168 scored tasks and one retained infrastructure failure. The ledger includes hashes of original result/metric/reward files; complete job folders are retained locally pending artifact-upload coordination. These files contain neither source images nor reference answers. They are oracle evidence, not parity results.
+
+On 2026-12-18, the stricter reward-consistency audit was run against these same retained Docker job records. All 168 scored tasks had matching native-derived and Harbor reward keys/values, and the aggregate was unchanged. The oracle summary includes the consistency counts and tolerances.
 
 A re-audit on 2026-11-24 is available as a [rendered CLI output image](validation/oracle-cli-output.png), with the [actual captured transcript](validation/oracle-cli-output.txt) and [command/hash provenance](validation/oracle-cli-output-provenance.json). This is a text rendering of a successful audit command, not a native terminal-window screenshot or a new Docker/model run. Maintainer acceptance of this alternative visual evidence is pending.
 

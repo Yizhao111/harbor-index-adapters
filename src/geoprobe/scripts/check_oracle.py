@@ -1,13 +1,38 @@
 """Audit a completed Harbor oracle job against all frozen reference annotations."""
 import argparse
 import json
+import math
 from pathlib import Path
 
 from geoprobe.metric import aggregate
+from geoprobe.rewards import encode_metrics
 from geoprobe.sources import ARENA_COMMIT, DATASET_COMMIT, HARBOR_COMMIT, load_cases
 
 
-def main():
+REWARD_REL_TOL = 1e-9
+REWARD_ABS_TOL = 1e-12
+
+
+def reward_discrepancies(expected: dict[str, float], actual: object) -> dict | None:
+    if not isinstance(actual, dict):
+        return {"reason": "missing_or_invalid_harbor_rewards"}
+
+    missing = sorted(expected.keys() - actual.keys())
+    unexpected = sorted(actual.keys() - expected.keys())
+    mismatched = []
+    for key in sorted(expected.keys() & actual.keys()):
+        value = actual[key]
+        if type(value) not in (int, float) or not math.isclose(
+            value, expected[key], rel_tol=REWARD_REL_TOL, abs_tol=REWARD_ABS_TOL
+        ):
+            mismatched.append(key)
+    if missing or unexpected or mismatched:
+        return {"reason": "harbor_reward_mismatch", "missing_keys": missing,
+                "unexpected_keys": unexpected, "mismatched_values": mismatched}
+    return None
+
+
+def main() -> int:
     parser = argparse.ArgumentParser()
     parser.add_argument("--job-dir", type=Path, required=True)
     parser.add_argument("--recovery-job", type=Path, action="append", default=[], help="Infrastructure-only recovery job; original attempts remain recorded")
@@ -32,8 +57,15 @@ def main():
         sample = native["sample_id"]
         assert sample in expected and sample not in seen, sample
         seen.add(sample)
-        rewards.append(trial["verifier_result"]["rewards"])
         case = expected[sample]
+        verifier_result = trial.get("verifier_result")
+        actual = verifier_result.get("rewards") if isinstance(verifier_result, dict) else None
+        discrepancies = reward_discrepancies(encode_metrics(case, native), actual)
+        if discrepancies is not None:
+            failures.append({"sample": sample, **discrepancies})
+            rewards.append(None)
+        else:
+            rewards.append(actual)
         value = native.get(case["primary_metric"])
         optimal = value is True if case["primary_metric"] == "exact_match" else isinstance(value, (int, float)) and abs(value) <= 2e-6
         if not native.get("submission_valid") or not optimal:
@@ -42,17 +74,22 @@ def main():
             key = case["benchmark"] + "." + case["primary_metric"]
             maximum_errors[key] = max(maximum_errors.get(key, 0), abs(value))
     missing = sorted(set(expected) - seen)
+    matching = sum(row is not None for row in rewards)
     report = {"scope": "Harbor Docker oracle replay; native primary-metric optimum, not model parity",
               "arena_commit": ARENA_COMMIT, "dataset_commit": DATASET_COMMIT, "harbor_commit": HARBOR_COMMIT,
               "expected_tasks": len(expected), "completed_tasks": len(seen), "failures": failures,
               "infrastructure_attempts": infrastructure, "aggregated_native_metrics": aggregate(rewards),
+              "reward_consistency": {"checked_tasks": len(rewards), "matching_tasks": matching,
+                                     "mismatched_tasks": len(rewards) - matching,
+                                     "relative_tolerance": REWARD_REL_TOL, "absolute_tolerance": REWARD_ABS_TOL},
               "missing_samples": missing, "maximum_native_error_by_protocol": maximum_errors,
               "model_api_calls": 0, "source_jobs": [str(job.resolve()) for job in jobs]}
     args.output.parent.mkdir(parents=True, exist_ok=True)
     args.output.write_text(json.dumps(report, indent=2) + "\n")
-    print(json.dumps({key: report[key] for key in ["expected_tasks", "completed_tasks", "failures", "missing_samples"]}))
-    assert not failures and not missing
+    print(json.dumps({key: report[key] for key in ["expected_tasks", "completed_tasks", "failures",
+                                                  "missing_samples", "reward_consistency"]}))
+    return 1 if failures or missing else 0
 
 
 if __name__ == "__main__":
-    main()
+    raise SystemExit(main())

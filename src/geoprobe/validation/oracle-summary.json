@@ -239,6 +239,13 @@
     "vlm_size__within_10pct_count": 4.0,
     "vlm_size__within_10pct_count__n": 12.0
   },
+  "reward_consistency": {
+    "checked_tasks": 168,
+    "matching_tasks": 168,
+    "mismatched_tasks": 0,
+    "relative_tolerance": 1e-09,
+    "absolute_tolerance": 1e-12
+  },
   "missing_samples": [],
   "maximum_native_error_by_protocol": {
     "vlm_depth.abs_rel": 0,
@@ -257,6 +264,6 @@
     "geoprobe-oracle-168-offline-verifier",
     "geoprobe-oracle-daemon-recovery"
   ],
-  "evidence_note": "Sanitized audit of local completed Harbor/Docker jobs. Original full jobs retained locally. This is annotation replay, not model parity. Per-attempt hashes identify the original result and verifier files; no RGB assets or reference answers are redistributed.",
+  "evidence_note": "Sanitized audit of local completed Harbor/Docker jobs. Original full jobs retained locally. This is annotation replay, not model parity. Per-attempt hashes identify the original result and verifier files; no RGB assets or reference answers are redistributed. On 2026-12-18 the reward-consistency check was rerun on the retained job records; no new Docker trials or model calls were performed.",
   "adapter_contract_base": "543861e1ad298c5d94f2480e9cbad74587041864"
 }
