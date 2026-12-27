@@ -11,8 +11,8 @@
     "upstream_commit": "ce298e7952b9138fd05796e33a2b8de63a0e404c",
     "harbor_agent": "geoprobe.agent:GeoProbeNativeAgent",
     "provider": "openai-compatible",
-    "model": "gpt-4.1-mini-2025-04-14",
-    "model_status": "Deprecated; official shutdown 2027-01-14. Team endpoint availability must be confirmed; no alias substitution."
+    "model": "claude-haiku-4-5",
+    "model_status": "Proposed for formal runs. The pilot endpoint returned this exact ID without a dated snapshot. Pause on ID changes. Team agreement pending."
   },
   "native_settings": {
     "temperature": 0,
@@ -49,11 +49,10 @@
   "native_budget_request_usd": 30,
   "native_pause_at_measured_usd": 25,
   "cost_basis": {
-    "input_per_million_usd": 0.4,
-    "output_per_million_usd": 1.6,
-    "source": "https://developers.openai.com/api/docs/models/gpt-4.1-mini",
-    "conservative_estimate_usd": 22.2380032,
-    "assumptions": "All accounted tokens charged at the output rate, with one 4096-token overrun allowance per episode. This is an estimate, not an enforced billing cap. Provider rates and usage reporting must be verified before launch."
+    "input_per_million_usd": 1,
+    "output_per_million_usd": 5,
+    "source": "https://platform.claude.com/docs/en/about-claude/pricing",
+    "assumptions": "Planning rates only. Recheck actual usage after each trial and pause at the measured threshold. Pilot token counts do not bound formal costs."
   },
   "standard_cli_proposal": {
     "agent": "codex@0.172.0",

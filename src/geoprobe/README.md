@@ -4,7 +4,7 @@
 
 This adapter converts all 168 GeoProbe queries from Embodied Agent Arena into Harbor tasks. Each task presents fixed RGB evidence and requests a structured geometric answer. Scoring is deterministic and offline; no robot simulator, GPU, or LLM judge is required by the task environment or verifier.
 
-Status: work in progress, not ready for final acceptance. No model parity has been performed. See Notes & Caveats for the continuous-score acceptance and asset-licensing questions.
+This adapter is a draft. The five-task model pilot is complete. Formal parity and asset redistribution are pending.
 
 Source locks:
 
@@ -129,22 +129,22 @@ uv run geoprobe --data-root /path/to/frozen/data --split sanity --output-dir dat
 
 ## Comparison with Original Benchmark (Parity)
 
-Not run. `parity_experiment.json` is intentionally empty; the repository validator will report its unmet parity requirement. Oracle checks and fake-provider transport checks must not be reported as model parity.
+Formal parity has not started. `parity_experiment.json` remains empty until all matched runs are available. The pilot and offline checks below are excluded from formal scores.
 
 Adapter tracking: [v2.0 WIP PR #63](https://github.com/harbor-index/adapters/pull/63), superseding [historical framework PR #145](https://github.com/harbor-framework/adapters/pull/145). Dataset-registration and Hugging Face parity PRs have not been opened yet. The v2.0 contribution follows the destination specified by the current project website; the earlier draft remains linked for provenance.
 
 | Agent | Model | Metric | Runs | Dataset Size | Original (mean ± SEM) | Harbor (mean ± SEM) |
 | --- | --- | --- | --- | --- | --- | --- |
 
-Before incurring model costs, agree the model's exact identifier, backend/version, temperature, per-response cap, reasoning configuration, episode limits, task selection, and repeat count with the Harbor team. Follow the contract's symmetric order: 5–10-task sanity on both sides, one full run on both sides, then at least two matched runs per side (three preferred). Report raw per-run arrays and mean ± sample SEM for each native metric.
+Before formal runs, agree on the agent, model ID, backend, settings, cohort and repetition count with the Harbor team. Report the raw run scores and mean ± sample SEM for each primary metric.
 
-### Proposed experiment, 2026-11-29 — not yet approved or run
+### Proposed formal experiment, 2026-12-27
 
 The complete [plan](parity_plan.json) and frozen [selection manifest](src/geoprobe/parity-selection.json) are committed. The 17-task subset covers every `(benchmark, task_family)` stratum: each stratum selects the sample with the minimum SHA-256 of `geoprobe-parity-v1:sample_id`. This rule uses no answers or outcome scores. It covers all ten protocols, the four pose families, and five reference families. The five-task sanity subset covers motion, intrinsics, mixed pose, sparse depth, and categorical comparison. Do not change the cohort after observing model outcomes.
 
-Native parity proposes `gpt-4.1-mini-2025-04-14` through the same OpenAI-compatible endpoint on both sides: temperature 0, 4,096 output tokens per response, native 120,000 total tokens / 12 turns / 900 seconds, one attempt, zero model retries, concurrency 1. This dated multimodal snapshot is deprecated with an official shutdown scheduled for 2027-01-14; team endpoint availability must be confirmed. If another model is required, record a new approved configuration before either side runs. Official [model/pricing](https://developers.openai.com/api/docs/models/gpt-4.1-mini) and [deprecation](https://developers.openai.com/api/docs/deprecations) references were checked on 2026-11-29.
+The proposed native model is `claude-haiku-4-5` through the same OpenAI-compatible endpoint on both sides. The pilot returned that exact name without a dated snapshot. Use temperature 0, a maximum of 4,096 output tokens per response, 120,000 total tokens, 12 turns and 900 seconds per episode. Run one attempt at a time with no automatic model retries. Stop on any model ID change.
 
-Run order: five sanity tasks on each side, then round 1 of all 17 tasks on each side; inspect both sides before rounds 2 and 3. This is 112 native episodes, including sanity. The requested native API allowance is $30, pausing at $25 measured spend or any unknown usage. A conservative token-budget estimate at public list rates is $22.24 (112 × 124,096 tokens × $1.60/M); this is an estimate, not an enforced billing cap or a quote for the team endpoint. Confirm actual rates, provider-side limits, and usage reporting before launch.
+The five-task pilot ran once per side. After team agreement, run all 17 tasks on both sides, inspect round 1, then complete rounds 2 and 3 in matched order. This totals 102 formal episodes plus 10 pilot episodes. The proposed native budget is $30 with a pause at $25 of measured spend or on unknown usage. Confirm the provider rates and account limits before scaling.
 
 As a separate Scenario-3 generalization condition, propose `codex@0.172.0` with `gpt-5.4-mini-2026-03-17`, reasoning low, on the five sanity tasks once in Harbor, with a separate $10 allowance and an $8 pause threshold. This is not native parity, and its endpoint/integration has not been validated. Ask maintainers whether a separate demonstration is sufficient or matched original-side CLI parity is also required. The combined API request is $40; no paid run is authorized by these files alone. Docker has been validated locally; whether Daytona is mandatory and compatible remains a team decision.
 
@@ -208,6 +208,14 @@ To exercise both runners with zero paid calls, use `--stage sanity --fixture --e
 - **Environment:** no upstream scoring or task bug has been patched. The post-submission deferral is the only native-loop hook. Live paired runs require the upstream `repl-sandbox=required` option because the original session uses the private reference catalog. The offline fixture and probe may use the upstream `auto` option inside an internal network. If Docker prohibits bubblewrap, live runs must wait for a compatible backend or an agreed isolated original scoring arrangement. The outer process watchdogs provide startup and log-transfer headroom above the shared upstream 900-second episode budget; any wrapper-level timeout is retained as an exceptional attempt.
 - **Backend compatibility:** the canonical tasks require Harbor phase-network enforcement. The local Docker Desktop kernel tested on 2026-12-21 lacks `CONFIG_NFT_FIB_INET`; Harbor rejected the allowlist during environment setup, and upstream's bubblewrap namespace probe also failed. A backend that supports both is required for the current live plan. The offline fixture uses the explicit internal-network path described above.
 - **Validation scope:** reference answers establish annotation-to-scorer consistency. Docker oracle checks establish task packaging, artifact transfer, and scoring. The offline fake provider checks two-turn image delivery. None establishes model-level parity or a published benchmark result.
+
+### Validation update, 2026-12-27
+
+The [terminal screenshot](validation/oracle-terminal.png) shows the [audit command](validation/oracle-terminal.sh) and its [output](validation/oracle-terminal.txt). This was a fresh audit of the retained Harbor Docker jobs in a Linux xterm session on Xvfb. All 168 scored cases passed the native checks. The original infrastructure failure and its separate recovery remain in the records.
+
+The real-model pilot used a Linux Docker VM with a required bubblewrap sandbox, restricted networking and a local TLS relay. The original runner produced 3/5 valid submissions and Harbor produced 4/5. Three episodes exhausted the 12-turn limit. We kept those attempts as missing submissions. Independent rescoring matched the recorded rewards and missing-answer handling. These numbers measure submission validity, not accuracy. A partial exploratory Sonnet run is excluded.
+
+A separate, offline check replayed reference responses on all 17 proposed tasks through the two Docker entry points. It checked 27 image attachments per side in the expected order and reproduced all native rewards. This check used a shared runtime image and did not exercise Harbor orchestration.
 
 ### Local validation, 2026-11-23
 
