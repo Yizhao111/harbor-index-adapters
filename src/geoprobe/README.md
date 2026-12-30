@@ -4,7 +4,7 @@
 
 This adapter converts all 168 GeoProbe queries from Embodied Agent Arena into Harbor tasks. Each task presents fixed RGB evidence and requests a structured geometric answer. Scoring is deterministic and offline; no robot simulator, GPU, or LLM judge is required by the task environment or verifier.
 
-This adapter is a draft. The five-task model pilot is complete. Formal parity and asset redistribution are pending.
+All 168 tasks passed native oracle checks. Three paired model rounds are complete. Overall parity remains inconclusive because seven primary metrics have missing run scores. Asset redistribution remains pending.
 
 Source locks:
 
@@ -125,30 +125,67 @@ uv run geoprobe --data-root /path/to/frozen/data --split parity --output-dir dat
 uv run geoprobe --data-root /path/to/frozen/data --split sanity --output-dir datasets/geoprobe-sanity
 ```
 
-`--task-ids` accepts upstream sample IDs or sanitized directory names within the selected split. Unknown/out-of-split IDs and corrupt assets fail before tasks are written. Existing directories are refused unless `--overwrite` is supplied and they contain this adapter's source marker. `full` is the default split (168 tasks); the proposed `parity` and `sanity` splits contain 17 and 5 tasks. Their availability for local generation does not constitute team approval of model runs.
+`--task-ids` accepts upstream sample IDs or sanitized directory names within the selected split. Unknown/out-of-split IDs and corrupt assets fail before tasks are written. Existing directories are refused unless `--overwrite` is supplied and they contain this adapter's source marker. `full` is the default split (168 tasks); the frozen `parity` and `sanity` splits contain 17 and 5 tasks.
 
 ## Comparison with Original Benchmark (Parity)
 
-Formal parity has not started. `parity_experiment.json` remains empty until all matched runs are available. The pilot and offline checks below are excluded from formal scores.
+### Native results · 2026-12-29
 
-Adapter tracking: [v2.0 WIP PR #63](https://github.com/harbor-index/adapters/pull/63), superseding [historical framework PR #145](https://github.com/harbor-framework/adapters/pull/145). Dataset-registration and Hugging Face parity PRs have not been opened yet. The v2.0 contribution follows the destination specified by the current project website; the earlier draft remains linked for provenance.
+**Overall parity remains inconclusive.** Four of eleven primary metrics have three scores on each side and overlapping ranges. Seven have at least one undefined score. All ten protocol-level submission rates have overlapping ranges, including zero valid intrinsics submissions on both sides. Coverage alone cannot establish score parity.
+
+| Round | Original valid | Harbor valid |
+| --- | ---: | ---: |
+| 1 | 12/17 | 9/17 |
+| 2 | 10/17 | 9/17 |
+| 3 | 9/17 | 7/17 |
+| Total | 31/51 | 25/51 |
+
+The 102 episodes used 702 model requests. The billing delta was $4.447944, excluding the pilot. All 46 missing submissions exhausted an episode budget and encountered output format errors. An additional 22 episodes recovered from format errors and submitted answers. The native loop expects executable Python calling `p.submit()`. Direct answers often failed this requirement. We retained all attempts.
+
+In 24 pairs both sides submitted valid answers. Only the original submitted in seven pairs, only Harbor in one, and neither in 19. Initial request hashes matched in all 51 pairs. Every episode included images with the expected JPEG hashes and order. Replaying the 56 predictions and 46 missing submissions through both scorers reproduced all 102 reward records. The original side ran first in every pair, so order effects remain possible.
+
+[Episode ledger](validation/native-trials.csv) · [All per-run metrics, denominators and configuration](validation/native-summary.json) · [Numeric comparisons](parity_experiment.json)
+
+The first four rows below are primary scores. The remaining rows are submission fractions per protocol. Each aggregate uses its own valid-field denominator, so the contributing tasks can differ between runs. SEM uses the sample standard deviation of three run scores divided by √3.
 
 | Agent | Model | Metric | Runs | Dataset Size | Original (mean ± SEM) | Harbor (mean ± SEM) |
 | --- | --- | --- | --- | --- | --- | --- |
+| arena-native@ce298e7 | claude-haiku-4-5 | `vlm_depth__abs_rel` | 3 | 17/168 (10.12%) | 0.228182 ± 0.057429 | 0.218914 ± 0.063496 |
+| arena-native@ce298e7 | claude-haiku-4-5 | `vlm_pose__rotation_error_deg` | 3 | 17/168 (10.12%) | 5.514941 ± 1.219435 | 4.972369 ± 1.232635 |
+| arena-native@ce298e7 | claude-haiku-4-5 | `vlm_reference__mape_pct` | 3 | 17/168 (10.12%) | 1.435237 ± 0.800502 | 1.611952 ± 0.979377 |
+| arena-native@ce298e7 | claude-haiku-4-5 | `vlm_size__mape_pct` | 3 | 17/168 (10.12%) | 11.524972 ± 0.000000 | 11.524972 ± 0.000000 |
+| arena-native@ce298e7 | claude-haiku-4-5 | `vlm_depth__valid_fraction` | 3 | 17/168 (10.12%) | 1.000000 ± 0.000000 | 1.000000 ± 0.000000 |
+| arena-native@ce298e7 | claude-haiku-4-5 | `vlm_focal__valid_fraction` | 3 | 17/168 (10.12%) | 1.000000 ± 0.000000 | 0.666667 ± 0.333333 |
+| arena-native@ce298e7 | claude-haiku-4-5 | `vlm_intrinsics__valid_fraction` | 3 | 17/168 (10.12%) | 0.000000 ± 0.000000 | 0.000000 ± 0.000000 |
+| arena-native@ce298e7 | claude-haiku-4-5 | `vlm_motion_camera__valid_fraction` | 3 | 17/168 (10.12%) | 0.666667 ± 0.333333 | 0.333333 ± 0.333333 |
+| arena-native@ce298e7 | claude-haiku-4-5 | `vlm_motion_camera_large__valid_fraction` | 3 | 17/168 (10.12%) | 1.000000 ± 0.000000 | 0.666667 ± 0.333333 |
+| arena-native@ce298e7 | claude-haiku-4-5 | `vlm_motion_fixed__valid_fraction` | 3 | 17/168 (10.12%) | 0.333333 ± 0.333333 | 0.000000 ± 0.000000 |
+| arena-native@ce298e7 | claude-haiku-4-5 | `vlm_motion_real__valid_fraction` | 3 | 17/168 (10.12%) | 0.333333 ± 0.333333 | 0.000000 ± 0.000000 |
+| arena-native@ce298e7 | claude-haiku-4-5 | `vlm_pose__valid_fraction` | 3 | 17/168 (10.12%) | 0.583333 ± 0.083333 | 0.500000 ± 0.000000 |
+| arena-native@ce298e7 | claude-haiku-4-5 | `vlm_reference__valid_fraction` | 3 | 17/168 (10.12%) | 0.533333 ± 0.066667 | 0.533333 ± 0.066667 |
+| arena-native@ce298e7 | claude-haiku-4-5 | `vlm_size__valid_fraction` | 3 | 17/168 (10.12%) | 1.000000 ± 0.000000 | 1.000000 ± 0.000000 |
 
-Before formal runs, agree on the agent, model ID, backend, settings, cohort and repetition count with the Harbor team. Report the raw run scores and mean ± sample SEM for each primary metric.
+### Primary metrics with incomplete coverage
 
-### Proposed formal experiment, 2026-12-27
+Each cell lists rounds 1, 2 and 3. A dash indicates no valid field for that run. These metrics remain in the full summary with nulls and are excluded from the numeric comparison table. No missing error was counted as zero.
 
-The complete [plan](parity_plan.json) and frozen [selection manifest](src/geoprobe/parity-selection.json) are committed. The 17-task subset covers every `(benchmark, task_family)` stratum: each stratum selects the sample with the minimum SHA-256 of `geoprobe-parity-v1:sample_id`. This rule uses no answers or outcome scores. It covers all ten protocols, the four pose families, and five reference families. The five-task sanity subset covers motion, intrinsics, mixed pose, sparse depth, and categorical comparison. Do not change the cohort after observing model outcomes.
+| Metric | Original runs | Harbor runs |
+| --- | --- | --- |
+| `vlm_focal__focal_ape_pct` | 1.4286 / 25.9429 / 1.4286 | 14.2857 / 28.5714 / — |
+| `vlm_intrinsics__focal_mape_pct` | — / — / — | — / — / — |
+| `vlm_motion_camera__absolute_error_cm` | 1.0000 / 1.0000 / — | — / 1.0000 / — |
+| `vlm_motion_camera_large__absolute_error_cm` | 3.0000 / 3.0000 / 3.0000 | 5.0000 / — / 5.0000 |
+| `vlm_motion_fixed__absolute_error_cm` | 1.0000 / — / — | — / — / — |
+| `vlm_motion_real__absolute_error_cm` | 4.0000 / — / — | — / — / — |
+| `vlm_reference__exact_match` | 1.0000 / — / — | 1.0000 / — / — |
 
-The proposed native model is `claude-haiku-4-5` through the same OpenAI-compatible endpoint on both sides. The pilot returned that exact name without a dated snapshot. Use temperature 0, a maximum of 4,096 output tokens per response, 120,000 total tokens, 12 turns and 900 seconds per episode. Run one attempt at a time with no automatic model retries. Stop on any model ID change.
+### Cohort and reproduction
 
-The five-task pilot ran once per side. After team agreement, run all 17 tasks on both sides, inspect round 1, then complete rounds 2 and 3 in matched order. This totals 102 formal episodes plus 10 pilot episodes. The proposed native budget is $30 with a pause at $25 of measured spend or on unknown usage. Confirm the provider rates and account limits before scaling.
+The [frozen selection](src/geoprobe/parity-selection.json) takes the lowest SHA-256 of `geoprobe-parity-v1:sample_id` within each (benchmark, task family) stratum. The 17 tasks cover ten protocols, four pose families and five reference families. Selection used no outcomes. The [plan](parity_plan.json) separates the five-task pilot from all formal rounds.
 
-As a separate Scenario-3 generalization condition, propose `codex@0.172.0` with `gpt-5.4-mini-2026-03-17`, reasoning low, on the five sanity tasks once in Harbor, with a separate $10 allowance and an $8 pause threshold. This is not native parity, and its endpoint/integration has not been validated. Ask maintainers whether a separate demonstration is sufficient or matched original-side CLI parity is also required. The combined API request is $40; no paid run is authorized by these files alone. Docker has been validated locally; whether Daytona is mandatory and compatible remains a team decision.
+The [adapter under test](https://github.com/Yizhao111/harbor-index-adapters/tree/908180cb9835e24c37a8cd8b236fc754c0d5c192/src/geoprobe) used the pinned Arena Python loop on both sides with unchanged prompts and images. Both sides ran serially on Linux Docker as a non-root user with required bubblewrap isolation. A per-episode TLS relay sent requests to 2077AI. The service returned `claude-haiku-4-5` without a dated snapshot. Temperature was 0 with limits of 4,096 output tokens per response, 120,000 total tokens, 12 turns and 900 seconds per episode. Each episode had a single attempt with no model retries. Harbor deferred grading to its private verifier.
 
-Record each side/task/repetition/configuration and original artifact path. Pause on mismatched image transport, missing usage, infrastructure failures, or configuration changes. Preserve genuine failures and all infrastructure attempts; do not automatically retry for better scores. Report each native metric with validity and field counts, three raw run scores, mean ± sample SEM, and range overlap. Paired MSE may be reported only within one native metric/unit. Undefined metrics stay missing and cannot establish parity.
+[Adapter PR #63](https://github.com/harbor-index/adapters/pull/63) supersedes [framework PR #145](https://github.com/harbor-framework/adapters/pull/145). The standard CLI generalization check remains open. The dataset and Hugging Face artifact PRs are pending.
 
 The configs `run_geoprobe_sanity.yaml` and `run_geoprobe_parity.yaml` target the frozen subsets and default to the no-cost oracle agent. [Original-side reproduction notes](https://github.com/Yizhao111/geoprobe-parity/blob/harbor-geoprobe-parity/docs/harbor-geoprobe-parity.md) accompany the upstream fork; its benchmark code remains pinned and unchanged.
 
@@ -175,7 +212,7 @@ uv run --extra evaluation harbor run -c run_geoprobe.yaml \
   --ae "LLM_TEMPERATURE=$LLM_TEMPERATURE" --ae "LLM_MAX_TOKENS=$LLM_MAX_TOKENS"
 ```
 
-Use only the approved model endpoint hostname (without scheme, port or path) for `APPROVED_MODEL_HOST`. Generated tasks restrict agent-phase network access by default and keep the separate verifier offline. Record the actual configuration and secret-free native traces. Original-side scores must use the same per-field valid denominators and coverage reporting as `metric.py`. These are reproduction entry points, not an approved parity plan or a claim that the API model has been tested.
+Use only the approved model endpoint hostname (without scheme, port or path) for `APPROVED_MODEL_HOST`. Generated tasks restrict agent-phase network access by default and keep the separate verifier offline. Record the actual configuration and secret-free native traces. Original-side scores must use the same per-field valid denominators and coverage reporting as `metric.py`. The recorded runs used a local TLS relay in front of the model endpoint. The commands below use direct endpoint access.
 
 ### Run and summarize paired native trials
 
@@ -206,7 +243,7 @@ To exercise both runners with zero paid calls, use `--stage sanity --fixture --e
 - **Licensing:** code is MIT, with upstream notices retained. The pinned dataset card explicitly says the code license does not automatically license the project-authored GeoProbe assets. The adapter downloads assets on demand for local use; asset redistribution/public dataset upload remains pending explicit upstream terms.
 - **Prompt treatments:** the standard file-output instruction wraps the original question. The custom native agent uses the original W1 question formatting, primitive cards, and author loop instead of the generic Harbor file-agent prompt. Any standard-agent comparison needs a symmetric original-side condition.
 - **Environment:** no upstream scoring or task bug has been patched. The post-submission deferral is the only native-loop hook. Live paired runs require the upstream `repl-sandbox=required` option because the original session uses the private reference catalog. The offline fixture and probe may use the upstream `auto` option inside an internal network. If Docker prohibits bubblewrap, live runs must wait for a compatible backend or an agreed isolated original scoring arrangement. The outer process watchdogs provide startup and log-transfer headroom above the shared upstream 900-second episode budget; any wrapper-level timeout is retained as an exceptional attempt.
-- **Backend compatibility:** the canonical tasks require Harbor phase-network enforcement. The local Docker Desktop kernel tested on 2026-12-21 lacks `CONFIG_NFT_FIB_INET`; Harbor rejected the allowlist during environment setup, and upstream's bubblewrap namespace probe also failed. A backend that supports both is required for the current live plan. The offline fixture uses the explicit internal-network path described above.
+- **Backend compatibility:** the canonical tasks require Harbor phase-network enforcement. The local Docker Desktop kernel tested on 2026-12-21 lacks `CONFIG_NFT_FIB_INET`; Harbor rejected the allowlist during environment setup, and upstream's bubblewrap namespace probe also failed. The December 29 runs used a Linux VM that supports both. The offline fixture uses the explicit internal-network path described above.
 - **Validation scope:** reference answers establish annotation-to-scorer consistency. Docker oracle checks establish task packaging, artifact transfer, and scoring. The offline fake provider checks two-turn image delivery. None establishes model-level parity or a published benchmark result.
 
 ### Validation update, 2026-12-27
@@ -229,7 +266,7 @@ The 2026-12-21 re-audit is available as a [rendered CLI output image](validation
 - Thirteen local tests passed, including all 168 reference answers, malformed submissions, sparse metric denominators, source-file checksums, isolation, deterministic generation, and native failure classification.
 - The native agent completed a full Harbor trial against a local fake provider: observe/yield, exactly two image attachments with matching JPEG bytes/order, submit, artifact transfer, and independent grading. This used no paid model.
 - The final grader, oracle, verifier configuration, and metric match the executed oracle cohort in 3,193 file comparisons. Native failure-classification changes were tested separately because the oracle agent does not run that loop.
-- Wheel/source-distribution builds and `git diff --check` passed. The source-only structural validator has 30 passing checks; its remaining error and warning concern the intentionally absent real parity results.
+- Wheel/source-distribution builds and `git diff --check` passed. The initial structural check predated the paired model runs.
 
 On 2026-11-29, 15 tests passed after adding frozen-split support. The new tests check coverage of every protocol/family, outcome-independent selection, and rejection of out-of-split task IDs. Local generation produced exactly 17 parity tasks and five sanity tasks. No scoring, prompt, native-loop, or verifier semantics changed; the original full-cohort oracle evidence remains separate from these selection checks.
 

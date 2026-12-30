@@ -1,5 +1,5 @@
 {
-  "status": "proposed_not_team_approved",
+  "status": "native_runs_complete_parity_inconclusive",
   "revision": "geoprobe-parity-v1",
   "scenario": 3,
   "selection": "src/geoprobe/parity-selection.json",
@@ -12,7 +12,7 @@
     "harbor_agent": "geoprobe.agent:GeoProbeNativeAgent",
     "provider": "openai-compatible",
     "model": "claude-haiku-4-5",
-    "model_status": "Proposed for formal runs. The pilot endpoint returned this exact ID without a dated snapshot. Pause on ID changes. Team agreement pending."
+    "model_status": "The pilot and all three paired rounds returned claude-haiku-4-5 without a dated snapshot."
   },
   "native_settings": {
     "temperature": 0,
@@ -89,5 +89,6 @@
   ],
   "original_parity_repo": "https://github.com/Yizhao111/geoprobe-parity/tree/c99ed5a46e311ef0681dd4ce07ca13e488641166",
   "adapter_contract_base": "7b4df9deb2381ae32f26e6cebec06aaa2975dc56",
-  "adapter_pr": "https://github.com/harbor-index/adapters/pull/63"
+  "adapter_pr": "https://github.com/harbor-index/adapters/pull/63",
+  "native_results": "validation/native-summary.json"
 }

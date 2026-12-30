@@ -20,16 +20,16 @@
       {
         "split": "vlm_test_v1",
         "adapted_benchmark_size": 168,
-        "parity_benchmark_size": 0,
-        "parity_sampling_rate": 0.0,
+        "parity_benchmark_size": 17,
+        "parity_sampling_rate": 0.10119047619047619,
         "registry_benchmark_size": 0,
         "added_agents": [
           "geoprobe-native@ce298e7952b9138fd05796e33a2b8de63a0e404c"
         ],
         "parity_matching_agents": [],
         "parity_unmatching_agents": [],
-        "parity_costs": "$0",
-        "notes": "Local implementation in progress. No model parity performed and no dataset published. Continuous native metrics are retained; acceptance of the oracle convention and task-asset redistribution terms require maintainer clarification."
+        "parity_costs": "$4.447944",
+        "notes": "Native Haiku trials completed. Four primary metrics have overlapping three-run ranges. Seven have undefined run values, so overall parity remains unclassified. Cost covers 102 formal episodes. Dataset registration and redistribution terms are pending."
       }
     ]
   }
