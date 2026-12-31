@@ -179,6 +179,12 @@ Each cell lists rounds 1, 2 and 3. A dash indicates no valid field for that run.
 | `vlm_motion_real__absolute_error_cm` | 4.0000 / — / — | — / — / — |
 | `vlm_reference__exact_match` | 1.0000 / — / — | 1.0000 / — / — |
 
+### Diagnosing missing submissions
+
+Each of the seven metrics above has one sampled task. A single missed submission leaves that round without a score. For intrinsics, the upstream parser rejected all 68 replies across six episodes (62 `no_python`, 6 `ambiguous_python`). For large camera motion, the available errors were about 3 cm on the original side and 5 cm on Harbor. The agent is listed under `parity_unmatching_agents` because the primary comparisons are incomplete.
+
+In a separate [offline replay](validation/native-replay.json), the original Arena runner consumed the saved Harbor replies in order, with their recorded token usage. All 380 request hashes matched before the corresponding replies were supplied. All 51 episodes reproduced the recorded reward fields, including 25 valid submissions and 26 missing ones. This checks how the runners handle identical replies. It adds no independent model runs and does not resolve the coverage gap. Join the replay records to the Harbor rows of the [trial ledger](validation/native-trials.csv) by task and round (`round-1` corresponds to `1`).
+
 ### Cohort and reproduction
 
 The [frozen selection](src/geoprobe/parity-selection.json) takes the lowest SHA-256 of `geoprobe-parity-v1:sample_id` within each (benchmark, task family) stratum. The 17 tasks cover ten protocols, four pose families and five reference families. Selection used no outcomes. The [plan](parity_plan.json) separates the five-task pilot from all formal rounds.
